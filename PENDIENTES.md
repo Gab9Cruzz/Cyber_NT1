@@ -15,35 +15,22 @@ Leyenda: `[ ]` pendiente · `[x]` hecho y verificado · **Bloquea:** qué tarea 
 - **Bloquea:** nada de forma estricta (mientras tanto se aplica el resumen de `CLAUDE.md`).
 - Añadido: 2026-12-08
 
-### P-02: Instalar Docker Engine en WSL Ubuntu 22.04
-- [ ] Abrir Ubuntu (`wsl -d Ubuntu-22.04`) y ejecutar:
-  ```bash
-  sudo apt-get update
-  sudo apt-get install -y ca-certificates curl
-  sudo install -m 0755 -d /etc/apt/keyrings
-  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-  sudo chmod a+r /etc/apt/keyrings/docker.asc
-  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
-    | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-  sudo apt-get update
-  sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-  sudo usermod -aG docker $USER
-  ```
-- [ ] Cerrar WSL para aplicar el grupo: en PowerShell, `wsl --shutdown`.
-- [ ] Comprobar (en PowerShell): `wsl -d Ubuntu-22.04 -- docker run --rm hello-world`
-- **Bloquea:** T-03 (infraestructura healthy) y el cierre de la Fase 1.
-- Añadido: 2026-12-08
-
 ### P-03: Instalar Npcap
 - [ ] Descargar desde https://npcap.com e instalar marcando
   **"Restrict Npcap driver's access to Administrators only"** (D-05).
   Recomendado también: "Install Npcap in WinPcap API-compatible Mode".
-- **Bloquea:** Fase 2 (captura en vivo). No hace falta para la Fase 1.
+- [ ] Después, validar la captura real: en una terminal de administrador,
+  `.\.venv\Scripts\python.exe -m app.capture --list-interfaces` y luego
+  `.\.venv\Scripts\python.exe -m app.capture --interface "Wi-Fi"` con API y worker en marcha;
+  el Monitor en vivo debe mostrar tráfico.
+- **Bloquea:** validar la captura en vivo (Fase 2) y la ruta `recv_raw` del parser ligero (D-20).
+  Todo lo demás funciona sin Npcap (pcaps).
 - Añadido: 2026-12-08
 
-### P-04: Instalar Wireshark (incluye tshark)
+### P-04 (opcional): Instalar Wireshark (incluye tshark)
 - [ ] Instalar desde https://www.wireshark.org (si pregunta por Npcap, mantener el ya instalado).
-- **Bloquea:** Fase 4 (validación de estadísticas contra tshark, D-11).
+- **Ya no bloquea:** la comparación con tshark se ejecuta en el CI (Linux) y se validó con
+  tshark 4.4.19 en un contenedor. Instalarlo en Windows solo sirve para ejecutar esa prueba en local.
 - Añadido: 2026-12-08
 
 ### P-05 (opcional): Corregir `.wslconfig`
@@ -58,8 +45,30 @@ Leyenda: `[ ]` pendiente · `[x]` hecho y verificado · **Bloquea:** qué tarea 
 - **Bloquea:** nada (el linter funciona); solo afecta al criterio literal "ESLint" de la Fase 1.
 - Añadido: 2026-12-08
 
+### P-07: Rotar la clave de la API de Gemini
+- [ ] La clave se pegó en el chat el 2026-12-11. Revócala en Google AI Studio y crea una nueva;
+  si quieres usar la IA, ponla solo en `.env` (`NS_LLM_API_KEY`, nunca en git).
+- **Bloquea:** nada (la IA está desactivada: `NS_LLM_ENABLED=false`).
+- Añadido: 2026-12-11
+
+### P-08: Primer inicio de sesión y revisión visual del dashboard
+- [ ] Arrancar API, worker y `npm run dev`, entrar con `admin` y la contraseña inicial, y cambiarla.
+- [ ] Recorrer las nueve secciones en el navegador (escritorio y móvil): Claude no tiene
+  navegador en este entorno y no ha visto la interfaz renderizada.
+- **Bloquea:** dar por validada visualmente la Fase 7.
+- Añadido: 2026-12-11
+
+### P-09: Activar la protección de la rama y revisar el primer CI
+- [ ] Tras el primer push, comprobar en GitHub → Actions que el workflow `CI` termina en verde.
+- [ ] Opcional: Settings → Branches → exigir que `CI` pase antes de fusionar en `main`, y
+  Settings → Security → activar "Private vulnerability reporting" (lo usa SECURITY.md).
+- **Bloquea:** nada.
+- Añadido: 2026-12-11
+
 ---
 
 ## Hechos
 
-_(vacío)_
+### P-02: Instalar Docker Engine en WSL Ubuntu 22.04
+- [x] Instalado por el usuario y verificado: `.\scripts\infra.ps1 up` deja PostgreSQL y Redis
+  `healthy` y accesibles desde Windows (verificado de nuevo el 2026-12-11).

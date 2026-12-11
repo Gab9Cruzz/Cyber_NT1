@@ -3,6 +3,9 @@
 Proyecto de **Nivel 3**. Cada fase requiere conformidad antes de implementarse y termina con el
 cierre definido en `docs/PROMPT_MAESTRO.md`. Decisiones en `DECISIONS.md`; estado real en `PROGRESS.md`.
 
+> Estado (2026-12-11): las diez fases están implementadas. Validación por fase en `PROGRESS.md`;
+> lo que depende del usuario (Npcap, revisión visual, primer CI en GitHub) en `PENDIENTES.md`.
+
 ## Arquitectura (propuesta)
 
 ```
@@ -37,18 +40,18 @@ Alcance de visibilidad inicial: `host_local` (D-04).
 
 ## Fases (alto nivel)
 
-| Fase | Contenido | Criterios de aceptación (sí/no) |
-|---|---|---|
-| 1 | Arquitectura y entorno | Ver detalle abajo |
-| 2 | Motor de captura | Lista interfaces; captura en vivo y emite eventos con IP, puertos, protocolo, tamaño y dirección; procesa pcaps de `tests/fixtures/` con conteos exactos; mensaje claro sin permisos; caída de interfaz registrada sin tumbar el sistema; publicación en Redis Stream |
-| 3 | Normalización, flujos y persistencia base | Esquema de evento versionado; flujos; clasificación local/Internet (RFC 1918, link-local, multicast, IPv6 ULA); inventario de dispositivos (IP, MAC, OUI, nombre visible); migraciones desde cero |
-| 4 | Estadísticas de consumo | Totales por dispositivo, IP, protocolo y servicio idénticos a tshark sobre el mismo pcap; series hora/día/semana/mes; ranking; picos |
-| 5 | Motor de detección | Una regla por comportamiento con prueba positiva y negativa; alertas con todos los campos; "Malicioso confirmado" solo con evidencia corroborada |
-| 6 | API y tiempo real | OpenAPI; WebSocket en vivo; autenticación; bind 127.0.0.1; pruebas de integración |
-| 7 | Dashboard | 9 secciones con datos reales; tema SOC oscuro; responsive; estados carga/vacío/error |
-| 8 | Historial, retención y exportación | Retención configurable; rollups; consultas paginadas con filtros; CSV/JSON/PDF verificados |
-| 9 | Inteligencia e informes | Líneas base y anomalías; explicaciones desde evidencia; informe diario; LLM opcional apagado |
-| 10 | Pruebas, optimización y documentación | Suite en verde; objetivo D-10 medido; revisión de seguridad y rendimiento; README, LICENSE, SECURITY.md, CONTRIBUTING.md, CI; auditoría final |
+| Fase | Contenido | Criterios de aceptación (sí/no) | Estado |
+|---|---|---|---|
+| 1 | Arquitectura y entorno | Ver detalle abajo | validado |
+| 2 | Motor de captura | Lista interfaces; captura en vivo y emite eventos con IP, puertos, protocolo, tamaño y dirección; procesa pcaps de `tests/fixtures/` con conteos exactos; mensaje claro sin permisos; caída de interfaz registrada sin tumbar el sistema; publicación en Redis Stream | parcialmente validado (vivo: P-03) |
+| 3 | Normalización, flujos y persistencia base | Esquema de evento versionado; flujos; clasificación local/Internet (RFC 1918, link-local, multicast, IPv6 ULA); inventario de dispositivos (IP, MAC, OUI, nombre visible); migraciones desde cero | validado |
+| 4 | Estadísticas de consumo | Totales por dispositivo, IP, protocolo y servicio idénticos a tshark sobre el mismo pcap; series hora/día/semana/mes; ranking; picos | validado |
+| 5 | Motor de detección | Una regla por comportamiento con prueba positiva y negativa; alertas con todos los campos; "Malicioso confirmado" solo con evidencia corroborada | validado |
+| 6 | API y tiempo real | OpenAPI; WebSocket en vivo; autenticación; bind 127.0.0.1; pruebas de integración | validado |
+| 7 | Dashboard | 9 secciones con datos reales; tema SOC oscuro; responsive; estados carga/vacío/error | parcialmente validado (visual: P-08) |
+| 8 | Historial, retención y exportación | Retención configurable; rollups; consultas paginadas con filtros; CSV/JSON/PDF verificados | validado |
+| 9 | Inteligencia e informes | Líneas base y anomalías; explicaciones desde evidencia; informe diario; LLM opcional apagado | validado |
+| 10 | Pruebas, optimización y documentación | Suite en verde; objetivo D-10 medido; revisión de seguridad y rendimiento; README, LICENSE, SECURITY.md, CONTRIBUTING.md, CI; auditoría final | validado (CI en GitHub: P-09) |
 
 Sin cambios en el orden propuesto: es correcto que la persistencia (3) preceda a estadísticas (4)
 y detección (5), y la API (6) al dashboard (7).
@@ -64,11 +67,11 @@ Requisitos externos por fase (los instala el usuario):
 
 Criterios de aceptación de la fase (sí/no):
 - [x] Plan y decisiones aprobados (2026-12-08).
-- [ ] `docker compose up -d` levanta PostgreSQL y Redis en estado `healthy`, accesibles desde Windows en `127.0.0.1`.
+- [x] `docker compose up -d` levanta PostgreSQL y Redis en estado `healthy`, accesibles desde Windows en `127.0.0.1` (con `scripts/infra.ps1`, D-17).
 - [x] `GET /api/v1/health` devuelve 200.
 - [x] El frontend compila (`npm run build`).
 - [x] pytest, ruff, mypy, oxlint (D-15) y `tsc -b` se ejecutan sin errores.
-- [ ] `CLAUDE.md` contiene los comandos reales (todos salvo infraestructura validados; falta P-02).
+- [x] `CLAUDE.md` contiene los comandos reales (actualizados en la Fase 10).
 
 ### T-01: Base del repositorio
 - Nivel: 1
@@ -87,7 +90,7 @@ Criterios de aceptación de la fase (sí/no):
 - Resultado esperado: `docker compose config` válido.
 - Validación: `docker compose config --quiet` (en WSL) sin errores.
 - Criterio de terminado: validación superada.
-- Estado: implementado (YAML verificado con PyYAML; `docker compose config` no ejecutado: falta Docker, P-02)
+- Estado: validado (infraestructura levantada y `healthy` desde la Fase 2)
 
 ### T-03: Docker Engine en WSL y arranque de la infraestructura
 - Nivel: 2
@@ -97,7 +100,7 @@ Criterios de aceptación de la fase (sí/no):
 - Resultado esperado: ambos servicios `healthy`; puertos 5432 y 6379 alcanzables desde Windows.
 - Validación: `wsl -d Ubuntu-22.04 -- docker compose ps` muestra `healthy`; `Test-NetConnection 127.0.0.1 -Port 5432` y `-Port 6379` con `TcpTestSucceeded: True`.
 - Criterio de terminado: validación superada con salida real.
-- Estado: pendiente (bloqueada por P-02)
+- Estado: validado (puerto de PostgreSQL 5433, D-17; guía en `docs/SETUP.md`)
 
 ### T-04: Esqueleto del backend y endpoint de salud
 - Nivel: 2
@@ -137,4 +140,4 @@ Criterios de aceptación de la fase (sí/no):
 - Resultado esperado: cada criterio de la fase marcado con su evidencia real.
 - Validación: ejecución de todos los comandos de `CLAUDE.md`.
 - Criterio de terminado: todos los criterios en "sí" o justificados como "no ejecutado" con motivo.
-- Estado: en curso (comandos escritos en CLAUDE.md; falta validar el de infraestructura tras P-02)
+- Estado: validado

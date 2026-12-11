@@ -1,0 +1,53 @@
+{
+  "local_ips": [
+    "192.168.1.10",
+    "fe80::10"
+  ],
+  "total_packets": 33,
+  "total_bytes": 8800,
+  "packets_by_protocol": {
+    "ARP": 2,
+    "ICMP": 2,
+    "ICMPv6": 1,
+    "IGMP": 1,
+    "TCP": 21,
+    "UDP": 6
+  },
+  "bytes_by_protocol": {
+    "ARP": 84,
+    "ICMP": 148,
+    "ICMPv6": 78,
+    "IGMP": 42,
+    "TCP": 7682,
+    "UDP": 766
+  },
+  "packets_by_direction": {
+    "inbound": 14,
+    "other": 2,
+    "outbound": 17
+  },
+  "bytes_by_direction": {
+    "inbound": 7252,
+    "other": 405,
+    "outbound": 1143
+  },
+  "sni": [
+    "www.example.com"
+  ],
+  "http_hosts": [
+    "portal.example.org"
+  ],
+  "dns_queries": [
+    "www.example.com"
+  ],
+  "hostnames": {
+    "laptop-ana": "02:00:00:00:00:20"
+  },
+  "devices_by_mac": [
+    "02:00:00:00:00:01",
+    "02:00:00:00:00:10",
+    "02:00:00:00:00:20"
+  ],
+  "flows": 12,
+  "internet_bytes": 7848
+}

@@ -37,3 +37,8 @@ reports/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# --- Configuración local del usuario ---
+config/iocs.json
+config/oui.csv
+config/jwt_secret

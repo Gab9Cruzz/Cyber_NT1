@@ -1,0 +1,25 @@
+{
+  "local_ips": [
+    "192.168.1.10",
+    "fe80::10"
+  ],
+  "total_packets": 200,
+  "total_bytes": 10800,
+  "packets_by_protocol": {
+    "TCP": 200
+  },
+  "bytes_by_protocol": {
+    "TCP": 10800
+  },
+  "packets_by_direction": {
+    "inbound": 100,
+    "outbound": 100
+  },
+  "bytes_by_direction": {
+    "inbound": 5400,
+    "outbound": 5400
+  },
+  "scanner": "192.168.1.66",
+  "target": "192.168.1.10",
+  "ports_probed": 100
+}

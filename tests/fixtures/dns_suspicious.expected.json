@@ -1,0 +1,24 @@
+{
+  "local_ips": [
+    "192.168.1.10",
+    "fe80::10"
+  ],
+  "total_packets": 60,
+  "total_bytes": 7740,
+  "packets_by_protocol": {
+    "UDP": 60
+  },
+  "bytes_by_protocol": {
+    "UDP": 7740
+  },
+  "packets_by_direction": {
+    "inbound": 30,
+    "outbound": 30
+  },
+  "bytes_by_direction": {
+    "inbound": 3870,
+    "outbound": 3870
+  },
+  "suspicious_domain": "tunnel-example.net",
+  "queries": 30
+}

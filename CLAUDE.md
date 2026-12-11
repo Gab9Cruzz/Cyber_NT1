@@ -30,16 +30,21 @@ IMPLEMENTATION_PLAN.md, PROGRESS.md y DECISIONS.md en la raíz (proyecto de Nive
 
 # Comandos del proyecto
 Backend: ejecutar desde `backend/` (PowerShell). Venv en `backend/.venv` (`python -m venv .venv`,
-luego `.\.venv\Scripts\python.exe -m pip install -e ".[dev]"`).
-Frontend: ejecutar desde `frontend/` (`npm install` la primera vez).
-- Infraestructura (desde la raíz, requiere `.env` y Docker en WSL, D-03):
-  `wsl -d Ubuntu-22.04 -- docker compose up -d` · estado: `wsl -d Ubuntu-22.04 -- docker compose ps`
-  (pendiente de validar: P-02 en PENDIENTES.md)
+luego `.\.venv\Scripts\python.exe -m pip install -e ".[dev]"`; IA opcional: `".[llm]"`).
+Frontend: ejecutar desde `frontend/` (`npm install` la primera vez). Guía completa: `docs/SETUP.md`.
+- Infraestructura (desde la raíz, requiere `.env` y Docker en WSL, D-03/D-17):
+  `.\scripts\infra.ps1 up` · `.\scripts\infra.ps1 status` · `.\scripts\infra.ps1 down`
+  (PostgreSQL en 127.0.0.1:5433, Redis en 127.0.0.1:6379)
+- Base de datos: `.\.venv\Scripts\python.exe -m app.database migrate`
 - Backend, pruebas: `.\.venv\Scripts\python.exe -m pytest`
+  (la prueba `integration` usa el PostgreSQL de `.env`; la del oráculo necesita tshark)
 - Backend, linter y tipos: `.\.venv\Scripts\python.exe -m ruff check .` ;
-  `.\.venv\Scripts\python.exe -m ruff format --check .` ; `.\.venv\Scripts\python.exe -m mypy app tests`
-- Backend, API: `.\.venv\Scripts\python.exe -m app.api` (escucha en 127.0.0.1:8000)
-- Frontend, build: `npm run build` · pruebas: `npm test` · desarrollo: `npm run dev` (proxy /api → 127.0.0.1:8000)
+  `.\.venv\Scripts\python.exe -m ruff format --check .` ; `.\.venv\Scripts\python.exe -m mypy app tests benchmarks`
+- Backend, API: `.\.venv\Scripts\python.exe -m app.api` (escucha en 127.0.0.1:8000; OpenAPI en /api/docs)
+- Worker: `.\.venv\Scripts\python.exe -m app.worker` · importar un pcap: `... -m app.worker --pcap archivo.pcap --local-ip IP`
+- Agente de captura (administrador + Npcap): `.\.venv\Scripts\python.exe -m app.capture --list-interfaces` ;
+  `... -m app.capture --interface "Wi-Fi"` · sin Npcap: `... -m app.capture --pcap archivo.pcap`
+- Rendimiento (D-10): `.\.venv\Scripts\python.exe benchmarksgent_load.py --rate 2000 --duration 60`
+- Frontend, build: `npm run build` · pruebas: `npm test` · desarrollo: `npm run dev` (proxy /api y /ws → 127.0.0.1:8000)
 - Frontend, linter y tipos: `npm run lint` (oxlint, D-15) ; `npm run typecheck` (tsc -b)
-- Agente de captura: `.\.venv\Scripts\python.exe -m app.capture` (esqueleto; captura real en Fase 2)
-- Worker: `.\.venv\Scripts\python.exe -m app.worker` (esqueleto; lógica en Fase 3)
+- CI: `.github/workflows/ci.yml` ejecuta todo lo anterior en Ubuntu (D-26).
