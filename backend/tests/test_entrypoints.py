@@ -2,12 +2,13 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app import __version__
 from app.capture import __main__ as capture_cli
-from app.capture.sources import CaptureUnavailableError
+from app.capture.sources import CAPTURE_SWITCH_INTERVAL, CaptureUnavailableError, PcapFileSource
 from tests.conftest import FIXTURES, load_expected
 
 
@@ -73,3 +74,21 @@ def test_unknown_interface_is_reported(capsys: pytest.CaptureFixture[str]) -> No
     err = capsys.readouterr().err
     assert "no existe" in err
     assert "Filter" not in err  # no lista pseudo-interfaces de filtros NDIS
+
+
+@pytest.mark.parametrize("live", [True, False])
+def test_live_capture_shortens_the_thread_switch_interval(
+    live: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Solo la captura en vivo cambia el intervalo (que el lector no espere al consumidor, D-28)."""
+    calls: list[float] = []
+    monkeypatch.setattr(sys, "setswitchinterval", calls.append)
+    pcap = FIXTURES / "basic_mix.pcap"
+    iface = SimpleNamespace(name="eth-test", ips=["192.168.1.10"], mac=None, description="prueba")
+    monkeypatch.setattr(capture_cli, "find_interface", lambda name: iface)
+    monkeypatch.setattr(capture_cli, "LiveCaptureSource", lambda name, bpf: PcapFileSource(pcap))
+    source = ["--interface", "eth-test"] if live else ["--pcap", str(pcap)]
+    out = ["--output", "jsonl", "--out-file", str(tmp_path / "e.jsonl")]
+
+    assert capture_cli.main([*source, *out]) == 0
+    assert calls == ([CAPTURE_SWITCH_INTERVAL] if live else [])

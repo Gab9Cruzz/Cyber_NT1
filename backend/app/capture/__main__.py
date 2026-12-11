@@ -23,6 +23,7 @@ from app.capture.agent import CaptureAgent
 from app.capture.parser import LocalIdentity
 from app.capture.publishers import JsonlPublisher, Publisher, RedisStreamPublisher
 from app.capture.sources import (
+    CAPTURE_SWITCH_INTERVAL,
     CaptureError,
     CaptureSource,
     CaptureUnavailableError,
@@ -96,6 +97,8 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
 
         def factory() -> CaptureSource:
             return LiveCaptureSource(info.name, bpf)
+
+        sys.setswitchinterval(CAPTURE_SWITCH_INTERVAL)  # que el lector no espere al consumidor
 
         description = f"interfaz {info.name} ({info.description})"
 

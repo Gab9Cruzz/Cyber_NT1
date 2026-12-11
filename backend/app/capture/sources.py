@@ -10,6 +10,8 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import socket
+import struct
 import threading
 import time
 from abc import ABC, abstractmethod
@@ -185,6 +187,82 @@ class PcapFileSource(CaptureSource):
                 yield RawFrame(data, float(ts), info.wirelen, link or conf.raw_layer)
 
 
+# Buffer del socket de captura. Scapy usa 64 KB; con tráfico real (tarjetas que agrupan segmentos
+# TCP en tramas de ~15 KB) el kernel descartaba ~11 % de las tramas durante una descarga (D-28).
+CAPTURE_BUFFER_BYTES = 8 * 1024 * 1024
+# Tope de memoria de la cola (D-10: ≤ 150 MB): con tramas agrupadas de hasta 64 KB, 50.000
+# tramas serían ~3 GB.
+MAX_QUEUED_BYTES = 32 * 1024 * 1024
+# El hilo lector suelta el GIL en cada lectura del socket y, si el consumidor está ocupado, tarda
+# hasta el intervalo de cambio de hilo (5 ms por defecto) en recuperarlo: bajo una ráfaga leía
+# ~200 tramas/s y el kernel descartaba el 18-25 % al arrancar cada descarga real. Con 0,5 ms,
+# entre 0,6 % y 4,5 % en el mismo equipo (D-28). Solo se aplica en el proceso del agente.
+CAPTURE_SWITCH_INTERVAL = 0.0005
+DROP_STATS_SECONDS = 1.0
+DROP_WARNING_SECONDS = 60.0
+SOL_PACKET = 263
+PACKET_STATISTICS = 6
+
+
+def enlarge_buffer(sock: SuperSocket) -> int | None:
+    """Linux (AF_PACKET): amplía el buffer de recepción y devuelve el tamaño efectivo.
+
+    El kernel lo limita a `net.core.rmem_max`. Con Npcap el buffer lo fija el driver (1 MB por
+    defecto) y Scapy no permite cambiarlo: devuelve None.
+    """
+    ins = getattr(sock, "ins", None)
+    if not isinstance(ins, socket.socket):
+        return None
+    try:
+        ins.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, CAPTURE_BUFFER_BYTES)
+        return int(ins.getsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF))
+    except OSError:
+        logger.debug("No se pudo ampliar el buffer de captura", exc_info=True)
+        return None
+
+
+def _pcap_drop_total(pcap: Any) -> int | None:
+    """Descartes acumulados según libpcap/Npcap (`pcap_stats`)."""
+    import ctypes
+
+    from scapy.libs.winpcapy import pcap_stat, pcap_stats
+
+    stat = pcap_stat()
+    if pcap_stats(pcap, ctypes.byref(stat)) != 0:
+        return None
+    return int(stat.ps_drop) + int(stat.ps_ifdrop)
+
+
+class KernelDrops:
+    """Tramas que el kernel o el driver descartaron antes de que el agente pudiera leerlas.
+
+    Scapy no las comunica; sin esto, la pérdida bajo carga sería invisible.
+    """
+
+    def __init__(self, sock: SuperSocket) -> None:
+        self.sock = sock
+        self._pcap_last = 0
+
+    def read(self) -> int:
+        """Descartes nuevos desde la última lectura."""
+        ins = getattr(self.sock, "ins", None)
+        try:
+            if isinstance(ins, socket.socket):
+                # Linux: PACKET_STATISTICS devuelve (recibidas, descartadas) y las pone a cero.
+                _, drops = struct.unpack("II", ins.getsockopt(SOL_PACKET, PACKET_STATISTICS, 8))
+                return int(drops)
+            # libpcap/Npcap: Scapy guarda el manejador en `pcap_fd` (_PcapWrapper_libpcap.pcap).
+            pcap = getattr(getattr(self.sock, "pcap_fd", None), "pcap", None)
+            if pcap is not None:
+                total = _pcap_drop_total(pcap)
+                if total is not None:
+                    new, self._pcap_last = max(total - self._pcap_last, 0), total
+                    return new
+        except Exception:
+            logger.debug("No se pudieron leer las estadísticas de captura", exc_info=True)
+        return 0
+
+
 FAST_EMPTY_SECONDS = 0.005  # una lectura vacía más rápida que esto no esperó al timeout
 FAST_EMPTY_BACKOFF = 0.01
 INTERFACE_CHECK_SECONDS = 5.0
@@ -208,7 +286,7 @@ class LiveCaptureSource(CaptureSource):
     Un hilo lector entrega `RawFrame` (bytes + marca de tiempo) a una cola acotada; el agente
     las interpreta con el parser ligero (`fastparse`), que solo recurre a Scapy en casos raros.
     Diseccionar cada paquete con Scapy (como hace `AsyncSniffer`) no cumple D-10.
-    Si la cola se llena, la trama se descarta y se cuenta en `dropped`.
+    `dropped` suma las tramas descartadas por cola llena y las que descartó el kernel o el driver.
     """
 
     scope: VisibilityScope = "host_local"
@@ -223,21 +301,61 @@ class LiveCaptureSource(CaptureSource):
         self._closing = threading.Event()
         self._error: BaseException | None = None
         self.dropped = 0
+        self.kernel_dropped = 0
+        self._drop_warned_at = 0.0
+        self._queued_bytes = 0
+        self._bytes_lock = threading.Lock()
+
+    def _count_kernel_drops(self, drops: KernelDrops) -> None:
+        new = drops.read()
+        if not new:
+            return
+        self.kernel_dropped += new
+        self.dropped += new
+        now = time.monotonic()
+        if now - self._drop_warned_at >= DROP_WARNING_SECONDS:
+            self._drop_warned_at = now
+            logger.warning(
+                "El sistema descartó %d tramas en %s antes de leerlas (total %d): la captura "
+                "no da abasto. En Linux, sube net.core.rmem_max; reduce el tráfico con --bpf.",
+                new,
+                self.iface,
+                self.kernel_dropped,
+            )
 
     def _enqueue(self, frame: RawFrame) -> None:
+        size = len(frame.data)
+        with self._bytes_lock:
+            if self._queued_bytes + size > MAX_QUEUED_BYTES:
+                self.dropped += 1
+                return
+            self._queued_bytes += size
         try:
             self._queue.put_nowait(frame)
         except queue.Full:
+            with self._bytes_lock:
+                self._queued_bytes -= size
             self.dropped += 1
+
+    def _dequeue(self, timeout: float) -> RawFrame:
+        frame = self._queue.get(timeout=timeout)
+        with self._bytes_lock:
+            self._queued_bytes -= len(frame.data)
+        return frame
 
     def _read_loop(self, sock: SuperSocket) -> None:
         # libpcap espera hasta ~100 ms por paquete. Si un error de la interfaz (p. ej. adaptador
         # desconectado) hace que vuelva vacío al instante, Scapy no lo comunica: se evita girar
         # en vacío y, si dura, se comprueba si la interfaz sigue existiendo.
         anomaly_since: float | None = None
+        drops = KernelDrops(sock)
+        stats_at = time.monotonic()
         try:
             while not self._closing.is_set():
                 started = time.monotonic()
+                if started - stats_at >= DROP_STATS_SECONDS:
+                    stats_at = started
+                    self._count_kernel_drops(drops)
                 link, data, ts = sock.recv_raw()
                 if data is not None and link is not None:
                     anomaly_since = None
@@ -264,6 +382,15 @@ class LiveCaptureSource(CaptureSource):
         except Exception as exc:
             raise translate_error(exc, self.iface) from exc
         self._socket = sock
+        effective = enlarge_buffer(sock)
+        if effective is not None and effective < CAPTURE_BUFFER_BYTES:
+            logger.warning(
+                "Buffer de captura limitado a %d KB por el sistema (se pidieron %d KB): con "
+                "mucho tráfico puede haber pérdidas. Súbelo con `sysctl -w net.core.rmem_max=%d`.",
+                effective // 1024,
+                CAPTURE_BUFFER_BYTES // 1024,
+                CAPTURE_BUFFER_BYTES,
+            )
         self._closing.clear()
         self._reader = threading.Thread(
             target=self._read_loop, args=(sock,), name="capture-reader", daemon=True
@@ -271,7 +398,7 @@ class LiveCaptureSource(CaptureSource):
         self._reader.start()
         while True:
             try:
-                yield self._queue.get(timeout=self.poll_interval)
+                yield self._dequeue(self.poll_interval)
                 continue
             except queue.Empty:
                 pass

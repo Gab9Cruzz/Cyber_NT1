@@ -95,9 +95,8 @@ class CaptureAgent:
         except Exception:  # el estado es informativo: nunca tumba la captura
             logger.warning("No se pudo publicar el estado del agente", exc_info=True)
 
-    def _consume(self, source: CaptureSource) -> None:
+    def _consume(self, source: CaptureSource, dropped_before: int) -> None:
         self._iface, self._scope = source.iface, source.scope
-        dropped_before = self.stats.dropped
         self.stats.state = "capturing"
         self._publish_status(force=True)
         for pkt in source.packets():
@@ -133,10 +132,10 @@ class CaptureAgent:
         retries = 0
         while not self._stop.is_set():
             source: CaptureSource | None = None
-            packets_before = self.stats.packets
+            packets_before, dropped_before = self.stats.packets, self.stats.dropped
             try:
                 source = self.source_factory()
-                self._consume(source)
+                self._consume(source, dropped_before)
                 self._flush()
                 self.stats.state = "finished"
                 break
@@ -160,6 +159,8 @@ class CaptureAgent:
             finally:
                 if source is not None:
                     source.close()
+                    # El lector cuenta descartes hasta que se cierra: incluir los últimos.
+                    self.stats.dropped = dropped_before + source.dropped
         if self._stop.is_set():
             self.stats.state = "stopped"
         self._publish_status(force=True)

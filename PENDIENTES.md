@@ -16,6 +16,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecho y verificado · **Bloquea:** qué tarea 
 - Añadido: 2026-12-08
 
 ### P-03: Instalar Npcap
+(La captura con tráfico real ya está validada en Linux/WSL2, D-28; esto valida Windows.)
 - [ ] Descargar desde https://npcap.com e instalar marcando
   **"Restrict Npcap driver's access to Administrators only"** (D-05).
   Recomendado también: "Install Npcap in WinPcap API-compatible Mode".

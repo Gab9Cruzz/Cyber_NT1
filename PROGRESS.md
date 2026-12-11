@@ -70,7 +70,7 @@ Suite actual: backend **197 pruebas** (ruff, `ruff format`, mypy strict sin erro
 ### Fase 10: Pruebas, optimización y documentación
 | Elemento | Estado | Evidencia |
 |---|---|---|
-| Suite completa en verde | validado | 210 + 20 pruebas en Windows; 197 + 20 también en Linux (CI de GitHub en verde) |
+| Suite completa en verde | validado | 220 + 20 pruebas en Windows; 197 + 20 también en Linux (CI de GitHub en verde) |
 | Objetivo de recursos D-10 | validado (con límite) | 9,0 % CPU, 96,6 MB, 0 % pérdida a 2.000 pps durante 60 s; sin el driver Npcap (docs/PERFORMANCE.md) |
 | Revisión de rendimiento | validado | agente 61 % → 9 % (D-20); worker ~420 → >25.000 eventos/s (D-21); serialización ×2 |
 | Revisión de seguridad | validado | SECURITY.md; defensa contra DNS rebinding añadida; `pip-audit` y `npm audit` sin hallazgos |
@@ -81,6 +81,7 @@ Suite actual: backend **197 pruebas** (ruff, `ruff format`, mypy strict sin erro
 | Cambio de contraseña invalida sesiones | validado | `token_version` (D-22), migración 0005, pruebas de API y frontend |
 | La API sirve la web con CSP | validado | pruebas + Chromium real: 9 secciones sin violaciones de CSP (D-27) |
 | Perfil Docker de API/worker | validado | imagen construida y pila arrancada en un proyecto aislado: migraciones, API sana, worker, informes compartidos (D-27) |
+| Captura con tráfico real | validado en Linux (WSL2); Windows pendiente de Npcap (P-03) | 0 pérdidas, 4,8 % CPU y 94 MiB a 5 MB/s; tres fallos encontrados y corregidos (D-28) |
 | Revisión visual automática | validado | 18 capturas (escritorio y móvil); diseño pendiente de tu revisión (P-08) |
 | Auditoría final | validado | ver "Depuración" |
 
@@ -107,6 +108,10 @@ Suite actual: backend **197 pruebas** (ruff, `ruff format`, mypy strict sin erro
 - **Dashboard en móvil más ancho que la pantalla** (461 px en 390): un grid sin columnas
   explícitas se ensanchaba con el nombre largo de un dispositivo. Corregido en 4 grids.
 - **`HEAD` a la web devolvía 405**; ahora 200.
+- **Con tráfico real:** pérdidas del kernel invisibles (10,8 %) por el buffer de 64 KB de Scapy;
+  convoy del GIL que perdía el 17-25 % al arrancar cada descarga; cola sin tope de memoria con
+  tramas agrupadas. Corregidos y medidos (D-28). El agente ahora también cuenta y avisa de los
+  descartes del kernel o del driver.
 - **CLAUDE.md:** el comando de rendimiento tenía un carácter de control (`\a` → BEL).
 
 ## Incidencias registradas

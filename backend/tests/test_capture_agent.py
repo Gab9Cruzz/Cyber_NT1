@@ -1,7 +1,11 @@
+import logging
 import queue
+import socket
+import struct
 import threading
 import time
 from collections.abc import Iterator
+from types import SimpleNamespace
 from typing import Any
 
 import fakeredis
@@ -95,6 +99,18 @@ def test_live_source_counts_packets_dropped_when_queue_is_full() -> None:
         source._enqueue(RawFrame(bytes(pkt), float(pkt.time)))
 
     assert source.dropped == 3
+
+
+def test_live_source_bounds_queued_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sources, "MAX_QUEUED_BYTES", 25_000)
+    source = LiveCaptureSource("eth-test")
+    for _ in range(4):
+        source._enqueue(RawFrame(b"\x00" * 10_000, 1.0))  # tramas agrupadas grandes
+
+    assert source.dropped == 2 and source._queue.qsize() == 2
+    source._dequeue(0.1)
+    source._enqueue(RawFrame(b"\x00" * 10_000, 1.0))  # al vaciarse, vuelve a haber sitio
+    assert source.dropped == 2 and source._queued_bytes == 20_000
 
 
 def test_interface_loss_is_logged_and_retried_without_crashing(
@@ -273,3 +289,82 @@ def test_live_source_translates_driver_errors(monkeypatch: pytest.MonkeyPatch) -
         for _ in source.packets():
             pass
     source.close()
+
+
+class LinuxStatsSocket(socket.socket):
+    """Socket real cuyo PACKET_STATISTICS simula descartes (Linux los pone a cero al leerlos)."""
+
+    drops_per_read = 3
+
+    def getsockopt(self, level: int, option: int, *args: int) -> Any:
+        if (level, option) == (sources.SOL_PACKET, sources.PACKET_STATISTICS):
+            return struct.pack("II", 100, self.drops_per_read)
+        return super().getsockopt(level, option, *args)
+
+
+def test_kernel_drops_are_read_from_linux_packet_statistics() -> None:
+    with LinuxStatsSocket(socket.AF_INET, socket.SOCK_DGRAM) as ins:
+        sock = FakePcapSocket([])
+        sock.ins = ins  # type: ignore[attr-defined]
+        drops = sources.KernelDrops(sock)  # type: ignore[arg-type]
+        assert [drops.read(), drops.read()] == [3, 3]
+
+
+def test_kernel_drops_from_npcap_are_cumulative(monkeypatch: pytest.MonkeyPatch) -> None:
+    totals = iter([5, 5, 12, None])
+    monkeypatch.setattr(sources, "_pcap_drop_total", lambda pcap: next(totals))
+    sock = FakePcapSocket([])
+    sock.pcap_fd = SimpleNamespace(pcap=object())  # type: ignore[attr-defined]  # como Scapy
+    drops = sources.KernelDrops(sock)  # type: ignore[arg-type]
+    assert [drops.read() for _ in range(4)] == [5, 0, 7, 0]
+
+
+def test_kernel_drops_ignore_sockets_without_statistics() -> None:
+    assert sources.KernelDrops(FakePcapSocket([])).read() == 0  # type: ignore[arg-type]
+
+
+def test_live_source_reports_kernel_drops_and_warns(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(sources, "DROP_STATS_SECONDS", 0.0)
+    with LinuxStatsSocket(socket.AF_INET, socket.SOCK_DGRAM) as ins:
+        sock = FakePcapSocket([bytes(p) for p in _pcap_packets("basic_mix")[:5]])
+        sock.ins = ins  # type: ignore[attr-defined]
+        source = _live_source(monkeypatch, sock)
+        agent = CaptureAgent(lambda: source, MemoryPublisher(), LOCAL)
+        threading.Timer(0.4, agent.stop).start()
+        with caplog.at_level(logging.WARNING):
+            stats = agent.run()
+
+    assert source.kernel_dropped >= 3 and source.kernel_dropped % 3 == 0
+    assert stats.dropped == source.dropped == source.kernel_dropped
+    assert stats.packets == 5
+    assert sum("descartó" in r.getMessage() for r in caplog.records) == 1  # un aviso por minuto
+
+
+def test_capture_buffer_is_enlarged_on_real_sockets() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ins:
+        sock = FakePcapSocket([])
+        sock.ins = ins  # type: ignore[attr-defined]
+        effective = sources.enlarge_buffer(sock)  # type: ignore[arg-type]
+    assert effective is not None and effective >= 1024 * 1024
+    assert sources.enlarge_buffer(FakePcapSocket([])) is None  # type: ignore[arg-type]
+
+
+def test_small_capture_buffer_is_warned(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(sources, "enlarge_buffer", lambda sock: 212_992)
+    source = _live_source(monkeypatch, FakePcapSocket([]))
+    with caplog.at_level(logging.WARNING):
+        iterator = source.packets()
+        next(iterator)
+    source.close()
+    assert any("rmem_max" in r.getMessage() for r in caplog.records)
+
+
+def test_npcap_socket_layout_matches_what_kernel_drops_reads() -> None:
+    """Si Scapy cambia dónde guarda el manejador de pcap, los descartes de Npcap se perderían."""
+    from scapy.arch import libpcap
+
+    assert "pcap_fd" in libpcap._L2libpcapSocket.__slots__

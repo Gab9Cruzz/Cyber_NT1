@@ -239,6 +239,21 @@ usuario de completar todas las fases; se pueden revisar.
 - Se ejecuta en cada push a cualquier rama y en cada pull request. Desde D-27 también construye la
   imagen opcional.
 
+## D-28: Captura robusta ante tráfico real — aceptada (Fase 10)
+- **Contexto:** la primera prueba con tráfico real (Linux/WSL2, descarga de 1 GB) mostró que el
+  kernel descartaba el 10,8 % de las tramas sin que el agente lo supiera, y el 17-25 % al arrancar
+  cada descarga, por el buffer de 64 KB de Scapy y por el convoy del GIL entre lector y consumidor.
+- **Decisión:** (1) buffer del socket de 8 MB (`SO_RCVBUF`; aviso si `net.core.rmem_max` lo
+  recorta); (2) descartes del kernel (`PACKET_STATISTICS`) o del driver (`pcap_stats`) leídos cada
+  segundo y sumados a `dropped`, con aviso en el log como mucho una vez por minuto; (3)
+  `sys.setswitchinterval(0.0005)` solo en el proceso del agente en vivo; (4) cola limitada
+  también a 32 MB.
+- **Descartado:** dar al agente `CAP_NET_ADMIN` para forzar un buffer mayor (`SO_RCVBUFFORCE`):
+  más privilegio del necesario. Un lector en un proceso aparte o con anillo `PACKET_MMAP`
+  eliminaría el convoy del todo, a costa de mucha más complejidad: solo si hiciera falta.
+- **Consecuencias:** a la tasa de diseño, 0 pérdidas con tráfico real; por encima, la pérdida se
+  ve en el Monitor y en el log. Cifras en docs/PERFORMANCE.md.
+
 ## D-27: La API sirve la web; imagen Docker opcional de API y worker — aceptada (Fase 10)
 - **Decisión:** (1) si existe `frontend/dist` (`NS_FRONTEND_DIR`), la API sirve la web en su misma
   dirección, con cualquier ruta desconocida → `index.html`, `assets/` con caché inmutable y una

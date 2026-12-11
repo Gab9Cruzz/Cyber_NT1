@@ -53,12 +53,52 @@ cd backend
   donde también cuentan los descartes por cola llena.
 - Código de salida 0 solo si se cumplen los tres criterios.
 
+## Prueba con tráfico real (2026-12-11)
+Sin Npcap en el equipo de Windows, la captura real se probó en **Linux (WSL2, kernel real, red
+NAT del propio equipo)**: el agente en un contenedor con un único permiso, `NET_RAW`
+(`--cap-drop ALL --cap-add NET_RAW`), capturando `eth0` mientras se navegaba y se descargaba un
+fichero de prueba público; API, worker, PostgreSQL y Redis en una pila Docker aislada, borrada al
+terminar. Equipo: el mismo i5-4310U; la máquina virtual tiene 2 núcleos y comparte CPU con la
+descarga TLS, el worker y Redis.
+
+**Lo que se vio:** las cinco webs visitadas aparecen identificadas por DNS y por el SNI de TLS,
+además de ICMP, ARP y NTP. Sin paquetes malformados.
+
+**Fallos que solo aparecieron con tráfico real (corregidos, D-28):**
+1. **Pérdidas invisibles en el kernel.** Scapy abre el socket con un buffer de 64 KB (128 KB
+   efectivos). La tarjeta agrupa segmentos TCP en tramas de ~15 KB (GRO), caben pocas, y el
+   kernel descartaba el **10,8 %** de las tramas de una descarga sin que nadie lo supiera (medido
+   con `PACKET_STATISTICS`). Ahora el buffer es de 8 MB y el agente lee los descartes del kernel
+   (Linux) o del driver (`pcap_stats`, Npcap) cada segundo, los suma a «descartados» y avisa en el
+   log.
+2. **Convoy del GIL.** Con el consumidor ocupado, el hilo lector esperaba hasta 5 ms para
+   recuperar el GIL tras cada lectura (~200 tramas/s): al arrancar cada descarga se perdía el
+   **17-25 %**. Con un intervalo de cambio de 0,5 ms en el proceso del agente: **0,6-4,5 %**
+   (5 arranques de descarga por medición, repetido).
+3. **Memoria de la cola sin tope real.** 50.000 tramas de hasta 64 KB podían ser ~3 GB; ahora la
+   cola también está limitada a 32 MB.
+
+**Resultado final (agente recién arrancado):**
+
+| Escenario | Tramas/s | CPU media / máx. | Memoria máx. | Pérdidas |
+|---|---|---|---|---|
+| A: descarga a 5 MB/s, 60 s | ~500 (agrupadas) | **4,8 % / 9,6 %** | **94 MiB** | **0** |
+| B: descarga sin límite (25 MB/s), 40 s | ~2.300 + ráfagas de ~8.000 | 19,9 % / 87,5 % | 131 MiB | 24,6 %, contadas y avisadas |
+
+En A, los bytes registrados (338,5 MB) cuadran con los de la interfaz (352,3 MB menos ~15,7 MB de
+cabeceras que la agrupación elimina). B supera unas 4 veces la tasa de diseño en un portátil de 2
+núcleos compartido: el objetivo ahí es que la memoria quede acotada y que la pérdida **se vea**,
+no que no exista. Coste medido por trama en Linux: ~27 µs de lectura en Scapy + ~12 µs de
+análisis + ~13 µs de serialización + publicación en Redis.
+
+**Pendiente:** repetir en Windows con Npcap (P-03): el buffer allí lo fija el driver (1 MB por
+defecto) y la lectura de descartes por `pcap_stats` solo se ha probado con un doble de prueba
+(en la revisión se detectó y corrigió que leía el atributo equivocado del socket de Npcap).
+
 ## Límites de la medición (léelos)
-- **No incluye el driver Npcap ni la lectura de la tarjeta.** No hay Npcap instalado en el
-  equipo de medida (P-03). En una captura real se suma el coste de `pcap_next_ex` en el hilo
-  lector (código en C, del orden de pocos µs por paquete) y las pérdidas propias del driver, que
-  Npcap no comunica a Scapy. Cuando Npcap esté instalado conviene repetir una medición con
-  tráfico real (p. ej. una descarga grande) observando el agente con el Administrador de tareas.
+- **El benchmark sintético no incluye la lectura de la tarjeta.** Eso lo cubre la prueba con
+  tráfico real de arriba (en Linux). En Windows falta medir con Npcap (P-03); las pérdidas del
+  driver ya se leen con `pcap_stats` y se publican.
 - La mezcla de tráfico es la de los fixtures (paquetes pequeños, mucho DNS). Con tráfico de
   paquetes grandes el coste por paquete es parecido: solo se leen cabeceras.
 - Las cifras varían entre ejecuciones (±3 puntos de CPU observados en ventanas de 10 s).
