@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* Paleta base del tema oscuro estilo SOC (se amplía en la Fase 7). */
+@theme {
+  --color-soc-bg: #0b0f17;
+  --color-soc-panel: #121826;
+  --color-soc-border: #1f2937;
+  --color-soc-text: #d1d5db;
+  --color-soc-muted: #6b7280;
+  --color-soc-ok: #22c55e;
+  --color-soc-warn: #f59e0b;
+  --color-soc-alert: #ef4444;
+  --color-soc-accent: #38bdf8;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-soc-bg text-soc-text antialiased;
+}

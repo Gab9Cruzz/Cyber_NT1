@@ -1,0 +1,52 @@
+# Infraestructura de NetSentinel (D-02, D-03).
+# Solo PostgreSQL y Redis: el agente de captura corre nativo en el host (no vería el tráfico
+# real desde un contenedor). Todos los puertos se publican únicamente en 127.0.0.1.
+# Uso: copiar .env.example a .env, cambiar las contraseñas y ejecutar `docker compose up -d`.
+
+name: netsentinel
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${NS_POSTGRES_USER:?Define NS_POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${NS_POSTGRES_PASSWORD:?Define NS_POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: ${NS_POSTGRES_DB:?Define NS_POSTGRES_DB en .env}
+    ports:
+      - "127.0.0.1:${NS_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      # La contraseña llega por variable de entorno desde .env, no queda escrita en este archivo.
+      # Nota: dentro del contenedor es visible en la línea de comandos del proceso; aceptable
+      # porque el contenedor es local y no comparte espacio de procesos con otros usuarios.
+      REDIS_PASSWORD: ${NS_REDIS_PASSWORD:?Define NS_REDIS_PASSWORD en .env}
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"
+    ports:
+      - "127.0.0.1:${NS_REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  postgres_data:
+  redis_data:

@@ -1,0 +1,39 @@
+# --- Secretos y configuración local ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Node / frontend ---
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# --- Datos generados en tiempo de ejecución ---
+logs/*
+!logs/.gitkeep
+reports/*
+!reports/.gitkeep
+# Capturas: solo se versionan los fixtures generados de forma determinista
+*.pcap
+*.pcapng
+!tests/fixtures/*.pcap
+!tests/fixtures/*.pcapng
+
+# --- Editores y SO ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
