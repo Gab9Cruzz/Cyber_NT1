@@ -34,6 +34,7 @@ def _settings(tmp_path: Path, db_url: str, **extra: Any) -> Settings:
         "config_dir": tmp_path,
         "reports_dir": tmp_path / "reports",
         "timezone": "UTC",
+        "frontend_dir": tmp_path / "sin-web",
     }
     return Settings(_env_file=None, **(values | extra))
 
@@ -161,15 +162,28 @@ def test_generated_admin_must_change_password(tmp_path: Path, db_url: str) -> No
             client.post("/api/v1/auth/change-password", json=short, headers=headers).status_code
             == 400
         )
+        # Otra sesión abierta antes del cambio (p. ej. un token robado).
+        other = client.post(
+            "/api/v1/auth/login", json={"username": "admin", "password": password}
+        ).json()
+        other_headers = {"Authorization": f"Bearer {other['access_token']}"}
         body = {"current_password": password, "new_password": "una-clave-nueva-larga"}
+        changed = client.post("/api/v1/auth/change-password", json=body, headers=headers)
+        assert changed.status_code == 200
+        assert changed.json()["must_change_password"] is False
+        new_headers = {"Authorization": f"Bearer {changed.json()['access_token']}"}
+        # Cambiar la contraseña cierra todas las sesiones anteriores, incluida la propia...
+        assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+        assert client.get("/api/v1/auth/me", headers=other_headers).status_code == 401
+        # ...y el token devuelto sustituye al anterior.
         assert (
-            client.post("/api/v1/auth/change-password", json=body, headers=headers).status_code
-            == 204
+            client.get("/api/v1/auth/me", headers=new_headers).json()["must_change_password"]
+            is False
         )
-        assert (
-            client.get("/api/v1/auth/me", headers=headers).json()["must_change_password"] is False
-        )
-        assert client.get("/api/v1/devices", headers=headers).status_code == 200
+        assert client.get("/api/v1/devices", headers=new_headers).status_code == 200
+        # La contraseña nueva funciona en un login normal.
+        relogin = {"username": "admin", "password": "una-clave-nueva-larga"}
+        assert client.post("/api/v1/auth/login", json=relogin).status_code == 200
         _dispose(client, engine)
 
 

@@ -1,6 +1,7 @@
 """El parser ligero debe dar exactamente el mismo evento que el parser de Scapy (D-10)."""
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -14,12 +15,14 @@ from scapy.layers.inet import ICMP, IP, TCP, UDP
 from scapy.layers.inet6 import IPv6, IPv6ExtHdrHopByHop
 from scapy.layers.l2 import ARP, Dot1Q, Ether
 from scapy.packet import Packet, Raw
-from scapy.utils import PcapReader, RawPcapReader
+from scapy.data import DLT_RAW_ALT as DLT_RAW_IPV4
+from scapy.utils import PcapReader, RawPcapReader, rdpcap, wrpcap, wrpcapng
 # isort: on
 
 import app.capture.fastparse as fastparse
 from app.capture.fastparse import RawFrame, parse_frame
 from app.capture.parser import LocalIdentity, parse_packet
+from app.capture.sources import PcapFileSource
 from tests.conftest import FIXTURES
 
 LOCAL = LocalIdentity.of(["192.168.1.10"], ["02:00:00:00:00:10"])
@@ -175,3 +178,39 @@ def test_wirelen_is_used_for_the_length() -> None:
     event = parse_frame(RawFrame(data, 1.0, wirelen=1514), local=LOCAL)
     assert event.length == 1514
     assert event.direction == "outbound"
+
+
+def _import_events(source: PcapFileSource, *, fast: bool) -> list[Any]:
+    if not fast:
+        packets = [p for p in source.packets() if p is not None]
+        return [parse_packet(p, local=LOCAL, scope=source.scope) for p in packets]
+    return [parse_frame(f, local=LOCAL, scope=source.scope) for f in source.frames()]
+
+
+def _sample_packets() -> list[Packet]:
+    packets: list[Packet] = []
+    for path in sorted(FIXTURES.glob("*.pcap")):
+        packets.extend(rdpcap(str(path)))
+    return packets
+
+
+@pytest.mark.parametrize("path", sorted(FIXTURES.glob("*.pcap")), ids=lambda p: p.name)
+def test_pcap_import_fast_path_matches_scapy(path: Path) -> None:
+    source = PcapFileSource(path)
+    assert _import_events(source, fast=True) == _import_events(source, fast=False)
+
+
+@pytest.mark.parametrize("kind", ["pcapng", "nanosegundos", "ip_crudo"])
+def test_pcap_import_fast_path_handles_other_formats(kind: str, tmp_path: Path) -> None:
+    """pcapng, marcas en nanosegundos y enlace sin Ethernet (DLT_RAW) dan los mismos eventos."""
+    packets = _sample_packets()
+    path = tmp_path / f"muestra.{kind}"
+    if kind == "pcapng":
+        wrpcapng(str(path), packets)
+    elif kind == "nanosegundos":
+        wrpcap(str(path), packets, nano=True)
+    else:
+        wrpcap(str(path), [p[IP] for p in packets if IP in p], linktype=DLT_RAW_IPV4)
+    source = PcapFileSource(path)
+    fast = _import_events(source, fast=True)
+    assert fast and fast == _import_events(source, fast=False)

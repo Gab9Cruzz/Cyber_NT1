@@ -189,6 +189,8 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     must_change_password: Mapped[bool] = mapped_column(default=False)
+    # Se incrementa al cambiar la contraseña: invalida todos los tokens anteriores.
+    token_version: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=now_utc)
     last_login: Mapped[datetime | None] = mapped_column(UtcDateTime)
 

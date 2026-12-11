@@ -92,3 +92,16 @@ jobs:
       - run: npm run build
       - name: Vulnerabilidades conocidas en dependencias
         run: npm audit --audit-level=high
+
+  docker:
+    name: Imagen opcional de API y worker (D-27)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir la imagen
+        run: docker build -t netsentinel-app .
+      - name: La imagen corre sin privilegios y la API carga con la web
+        run: |
+          test "$(docker run --rm netsentinel-app id -u)" = "10001"
+          docker run --rm netsentinel-app python -c "from app.main import create_app; from app.core.config import Settings; s = Settings(); assert (s.frontend_dir / 'index.html').is_file(), s.frontend_dir; create_app(s)"

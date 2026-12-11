@@ -51,7 +51,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const changePassword = useCallback(async (current: string, next: string) => {
-    await apiChangePassword(current, next)
+    const token = await apiChangePassword(current, next)
+    tokenStore.set(token.access_token) // el token anterior ya no es válido
     setUser(await fetchMe())
   }, [])
 

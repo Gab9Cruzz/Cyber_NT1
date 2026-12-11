@@ -208,7 +208,9 @@ usuario de completar todas las fases; se pueden revisar.
 - **Decisión:** (1) el WebSocket recibe el token como subprotocolo (`["bearer", token]`), no en la
   URL; (2) el servidor bloquea la API (403) y el WebSocket (1008) hasta cambiar la contraseña
   inicial; (3) la API rechaza cabeceras `Host` fuera de `NS_ALLOWED_HOSTS` (DNS rebinding);
-  (4) 5 intentos fallidos de login por IP en 5 minutos → 429.
+  (4) 5 intentos fallidos de login por IP en 5 minutos → 429; (5) cambiar la contraseña
+  invalida los tokens anteriores: `users.token_version` (migración 0005) viaja en el claim `ver`
+  del JWT y se incrementa con cada cambio; `/auth/change-password` devuelve un token nuevo.
 
 ## D-23: Proveedores de IA y anonimización — aceptada (detalla D-09)
 - **Decisión:** proveedores Anthropic (`claude-opus-5-5` por defecto) y Google Gemini
@@ -230,10 +232,23 @@ usuario de completar todas las fases; se pueden revisar.
 - **Decisión:** la zona viaja como parámetro (`persist(..., tz)`, `import_pcap(..., tz)`), tomada de
   la configuración del worker. La suite pasa con cualquier `NS_TIMEZONE`.
 
-## D-26: CI en GitHub Actions; perfil Docker de la aplicación aplazado — aceptada (Fase 10)
+## D-26: CI en GitHub Actions — aceptada (Fase 10)
 - **Decisión:** `.github/workflows/ci.yml` ejecuta en Ubuntu lo mismo que `CLAUDE.md`: ruff, mypy,
   pytest (con PostgreSQL de servicio y tshark, así corren la integración y el oráculo),
   `pip-audit`; oxlint, `tsc`, Vitest, build y `npm audit`.
-- **Aplazado:** las imágenes de API y worker (D-02). El agente debe correr nativo de todas formas y
-  en un único equipo los procesos nativos son más simples de depurar; se hará si se despliega en
-  un servidor Linux.
+- Se ejecuta en cada push a cualquier rama y en cada pull request. Desde D-27 también construye la
+  imagen opcional.
+
+## D-27: La API sirve la web; imagen Docker opcional de API y worker — aceptada (Fase 10)
+- **Decisión:** (1) si existe `frontend/dist` (`NS_FRONTEND_DIR`), la API sirve la web en su misma
+  dirección, con cualquier ruta desconocida → `index.html`, `assets/` con caché inmutable y una
+  CSP estricta (ver SECURITY.md); en desarrollo sigue el proxy de Vite. (2) `Dockerfile` multietapa
+  (Node compila la web; Python 3.12 slim, usuario sin privilegios uid 10001) y perfil `app` en
+  `docker-compose.yml`: `migrate` (una vez), `api` (publicada solo en `127.0.0.1`) y `worker`,
+  con volúmenes para `config/` y `reports/`. Sin `--profile app` nada cambia: `infra.ps1 up`
+  sigue levantando solo PostgreSQL y Redis.
+- **El agente sigue nativo** (D-01): un contenedor no vería el tráfico real del equipo. Publica
+  en Redis por `127.0.0.1` igual que antes.
+- **Consecuencias:** dentro del contenedor la API escucha en `0.0.0.0` (necesario para publicar
+  el puerto) y el log muestra el aviso de D-08; fuera solo es accesible por loopback. No ejecutar
+  a la vez el worker nativo y el del contenedor: se repartirían los eventos.

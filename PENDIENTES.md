@@ -53,13 +53,15 @@ Leyenda: `[ ]` pendiente · `[x]` hecho y verificado · **Bloquea:** qué tarea 
 
 ### P-08: Primer inicio de sesión y revisión visual del dashboard
 - [ ] Arrancar API, worker y `npm run dev`, entrar con `admin` y la contraseña inicial, y cambiarla.
-- [ ] Recorrer las nueve secciones en el navegador (escritorio y móvil): Claude no tiene
-  navegador en este entorno y no ha visto la interfaz renderizada.
-- **Bloquea:** dar por validada visualmente la Fase 7.
+- [x] Recorrido automático (2026-12-11): Chromium headless con las nueve secciones en escritorio
+  (1440×900) y móvil (390×844) contra la API real con datos de los fixtures. Sin errores de
+  consola ni violaciones de CSP; se corrigió un desbordamiento horizontal del Dashboard en móvil.
+- [ ] Tu revisión: el diseño y la usabilidad los decides tú (mejoras de interfaz previstas).
+- **Bloquea:** nada funcional; la valoración del diseño queda para la fase de mejoras de la web.
 - Añadido: 2026-12-11
 
 ### P-09: Activar la protección de la rama y revisar el primer CI
-- [ ] Tras el primer push, comprobar en GitHub → Actions que el workflow `CI` termina en verde.
+- [x] Primer CI en GitHub en verde (rama `fases-2-a-10`, commit 401d086, 2026-12-11).
 - [ ] Opcional: Settings → Branches → exigir que `CI` pase antes de fusionar en `main`, y
   Settings → Security → activar "Private vulnerability reporting" (lo usa SECURITY.md).
 - **Bloquea:** nada.

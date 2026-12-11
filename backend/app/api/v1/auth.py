@@ -77,7 +77,7 @@ async def login(
         user.password_hash = hash_password(body.password)
     user.last_login = now_utc()
     await session.commit()
-    token, expires_in = create_token(settings, user.username)
+    token, expires_in = create_token(settings, user.username, user.token_version)
     return TokenResponse(
         access_token=token, expires_in=expires_in, must_change_password=user.must_change_password
     )
@@ -88,10 +88,11 @@ async def me(user: PendingUserDep) -> UserOut:
     return UserOut.model_validate(user)
 
 
-@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/change-password")
 async def change_password(
-    body: ChangePasswordRequest, user: PendingUserDep, session: SessionDep
-) -> None:
+    body: ChangePasswordRequest, user: PendingUserDep, session: SessionDep, settings: SettingsDep
+) -> TokenResponse:
+    """Cambia la contraseña, cierra todas las demás sesiones y devuelve un token nuevo."""
     if not verify_password(user.password_hash, body.current_password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña actual no es correcta")
     problem = password_problem(body.new_password)
@@ -101,4 +102,7 @@ async def change_password(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña nueva debe ser distinta")
     user.password_hash = hash_password(body.new_password)
     user.must_change_password = False
+    user.token_version += 1
     await session.commit()
+    token, expires_in = create_token(settings, user.username, user.token_version)
+    return TokenResponse(access_token=token, expires_in=expires_in, must_change_password=False)

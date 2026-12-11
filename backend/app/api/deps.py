@@ -61,7 +61,10 @@ async def user_from_token(session: AsyncSession, settings: Settings, token: str)
     claims = decode_token(settings, token)
     if claims is None:
         return None
-    return await session.scalar(select(User).where(User.username == claims["sub"]))
+    user = await session.scalar(select(User).where(User.username == claims["sub"]))
+    if user is None or claims.get("ver", 0) != user.token_version:
+        return None  # token anterior a un cambio de contraseña
+    return user
 
 
 PASSWORD_CHANGE_REQUIRED = HTTPException(

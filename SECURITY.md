@@ -19,16 +19,17 @@ instala. Estas son las garantías que el código aplica y que las pruebas compru
 | Contraseña inicial | Generada al azar y mostrada una sola vez; el **servidor** bloquea la API (403) y el WebSocket hasta que se cambia. Mínimo 10 caracteres. |
 | Fuerza bruta | 5 intentos fallidos por IP en 5 minutos → 429. Tiempo de respuesta igual para usuario inexistente. |
 | WebSocket | El token viaja como subprotocolo (no en la URL, que acabaría en logs). Al no usar cookies, otra web no puede abrir el socket en tu nombre. |
+| Sesiones | Cambiar la contraseña invalida todos los tokens emitidos antes (versión de sesión en el usuario y en el token); la sesión actual recibe un token nuevo. |
 | Cabeceras | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`. |
+| CSP | La web servida por la API solo carga scripts, estilos y conexiones propios (`default-src 'self'`, sin `unsafe-inline`); un script inyectado no se ejecuta ni puede enviar datos fuera. Swagger UI (`/api/docs`) queda fuera porque necesita scripts en línea. |
 | Exportaciones | CSV protegido contra inyección de fórmulas (los dominios capturados son datos no confiables). Descargas de informes limitadas a la carpeta `reports/`. |
 | IA opcional | Desactivada por defecto. Si se activa, solo recibe agregados filtrados por lista blanca con IP y MAC eliminadas; los dominios solo con `NS_LLM_INCLUDE_DOMAINS=true`. Nunca decide la clasificación de una alerta. |
 | Secretos | En `.env` y `config/jwt_secret`, ambos fuera de git. Infraestructura publicada solo en `127.0.0.1`, con contraseña en PostgreSQL y Redis. |
 | Dependencias | `pip-audit` y `npm audit` en cada ejecución del CI. |
 
 ## Limitaciones conocidas
-- **Un token emitido sigue siendo válido hasta que caduca** (60 min), aunque cambies la
-  contraseña. Si sospechas de un robo de token, cambia `NS_JWT_SECRET` (o borra
-  `config/jwt_secret`) y reinicia la API: invalida todas las sesiones.
+- Si sospechas de un robo de token, cambia la contraseña: invalida todas las sesiones. Cerrar
+  sesión en el navegador solo borra el token de esa pestaña (no hay lista de revocación).
 - El límite de intentos de login vive en memoria: se reinicia con la API.
 - En Windows, `config/jwt_secret` se crea con los permisos heredados de la carpeta del proyecto
   (el modo 0600 solo aplica en Linux). Mantén el proyecto en tu perfil de usuario.

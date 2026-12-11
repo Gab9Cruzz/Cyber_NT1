@@ -19,8 +19,10 @@ from zoneinfo import ZoneInfo
 
 import redis.asyncio as aioredis
 from redis.exceptions import ResponseError
+from scapy.config import conf
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.capture.fastparse import parse_frame
 from app.capture.parser import LocalIdentity, parse_packet
 from app.capture.sources import PcapFileSource
 from app.core.config import (
@@ -94,10 +96,15 @@ async def import_pcap(
     """Procesa un pcap completo y lo persiste (útil para análisis forense y pruebas)."""
     local = LocalIdentity.of(local_ips)
     source = PcapFileSource(path)
-    for pkt in source.packets():
-        if pkt is None:
-            continue
-        pipeline.process(parse_packet(pkt, local=local, scope=source.scope))
+    for frame in source.frames():
+        try:
+            event = parse_frame(frame, local=local, scope=source.scope)
+        except Exception:
+            # Como PcapReader: una trama que no se puede diseccionar se trata como datos crudos.
+            raw = conf.raw_layer(frame.data)
+            raw.time, raw.wirelen = frame.ts, frame.wirelen
+            event = parse_packet(raw, local=local, scope=source.scope)
+        pipeline.process(event)
         if pipeline.processed % OFFLINE_DRAIN_EVERY == 0:
             await persist(sessionmaker, pipeline.drain(), tz)
     await persist(sessionmaker, pipeline.drain(force=True), tz)

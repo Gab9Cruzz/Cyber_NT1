@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     # --- Rutas ---
     reports_dir: Path = REPO_ROOT / "reports"
     config_dir: Path = REPO_ROOT / "config"
+    # Web compilada (`npm run build`). Si existe, la API la sirve en la misma dirección.
+    frontend_dir: Path = REPO_ROOT / "frontend" / "dist"
 
     @property
     def tz(self) -> ZoneInfo:

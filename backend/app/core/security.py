@@ -72,11 +72,12 @@ def jwt_secret(settings: Settings) -> str:
     return _secret_from_file(str(settings.config_dir / "jwt_secret"))
 
 
-def create_token(settings: Settings, username: str) -> tuple[str, int]:
+def create_token(settings: Settings, username: str, version: int = 0) -> tuple[str, int]:
     expires_in = settings.jwt_ttl_minutes * 60
     now = datetime.now(tz=UTC)
     payload = {
         "sub": username,
+        "ver": version,  # versión de sesión del usuario (cambia con la contraseña)
         "iat": now,
         "exp": now + timedelta(seconds=expires_in),
         "iss": "netsentinel",

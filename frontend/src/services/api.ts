@@ -379,8 +379,9 @@ export const login = (username: string, password: string) =>
 
 export const fetchMe = (signal?: AbortSignal) => apiFetch<User>('/auth/me', { signal })
 
+// Devuelve un token nuevo: el servidor invalida todas las sesiones anteriores, incluida esta.
 export const changePassword = (current_password: string, new_password: string) =>
-  apiFetch<void>('/auth/change-password', {
+  apiFetch<TokenResponse>('/auth/change-password', {
     method: 'POST',
     body: { current_password, new_password },
   })

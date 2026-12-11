@@ -1,0 +1,19 @@
+# Nada de secretos ni datos locales en la imagen.
+.env
+.env.*
+!.env.example
+config/
+reports/
+logs/
+.git/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+frontend/dist/
+backend/*.egg-info/
+*.pcap
+*.pcapng
+!backend/tests/fixtures/*.pcap

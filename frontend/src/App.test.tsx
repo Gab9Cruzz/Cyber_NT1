@@ -44,7 +44,7 @@ describe('flujo de autenticación', () => {
       'GET /auth/me': () => ({ body: { username: 'admin', must_change_password: mustChange, last_login: null } }),
       'POST /auth/change-password': () => {
         mustChange = false
-        return { status: 204 }
+        return { body: { access_token: 'tok-nuevo', token_type: 'bearer', expires_in: 3600, must_change_password: false } }
       },
       'GET /settings': { body: SETTINGS },
     })
@@ -71,6 +71,11 @@ describe('flujo de autenticación', () => {
     expect(await screen.findByText('Retención de datos (días)')).toBeInTheDocument()
     const change = calls.find((c) => c.path === '/auth/change-password')
     expect(change?.body).toEqual({ current_password: 'inicial-generada', new_password: 'una-clave-larga-1' })
+    // El servidor invalida el token anterior: el panel debe usar el nuevo.
+    expect(tokenStore.get()).toBe('tok-nuevo')
+    const afterChange = calls.filter((c) => c.path === '/settings')
+    expect(afterChange.length).toBeGreaterThan(0)
+    expect(afterChange.every((c) => c.headers.Authorization === 'Bearer tok-nuevo')).toBe(true)
   })
 
   it('muestra el error del servidor si las credenciales no son válidas', async () => {

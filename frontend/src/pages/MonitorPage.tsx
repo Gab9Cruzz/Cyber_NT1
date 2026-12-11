@@ -126,7 +126,7 @@ export default function MonitorPage() {
           <RateChart samples={live.samples} />
         </Panel>
 
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <Panel title="Protocolos (ventana actual)">
             {latest && Object.keys(latest.protocols).length > 0 ? (
               <ul className="divide-y divide-soc-border">

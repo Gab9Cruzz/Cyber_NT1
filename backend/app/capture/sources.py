@@ -15,14 +15,16 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 # isort: off
 from app.capture import scapy_compat  # noqa: F401 - antes de Scapy
 from scapy.config import conf
 from scapy.packet import Packet
 from scapy.supersocket import SuperSocket
-from scapy.utils import PcapReader
+from scapy.utils import EDecimal, PcapReader, RawPcapReader
 # isort: on
 
 from app.capture.fastparse import RawFrame
@@ -162,6 +164,25 @@ class PcapFileSource(CaptureSource):
     def packets(self) -> Iterator[Packet | None]:
         with PcapReader(str(self.path)) as reader:
             yield from reader
+
+    def frames(self) -> Iterator[RawFrame]:
+        """Tramas sin diseccionar (pcap o pcapng), con la misma marca de tiempo que Scapy.
+
+        Para importar capturas grandes con el parser ligero: diseccionar con Scapy cada paquete
+        es unas 20 veces más lento (docs/PERFORMANCE.md).
+        """
+        with RawPcapReader(str(self.path)) as reader:
+            nano = bool(getattr(reader, "nano", False))
+            fixed_link = getattr(reader, "linktype", None)
+            for data, meta in reader:
+                info: Any = meta  # pcap: sec/usec; pcapng: linktype/tsresol/tshigh/tslow
+                linktype = getattr(info, "linktype", fixed_link)
+                if hasattr(info, "tsresol"):
+                    ts = EDecimal((info.tshigh << 32) + info.tslow) / info.tsresol
+                else:
+                    ts = EDecimal(info.sec + Decimal(10) ** (-9 if nano else -6) * info.usec)
+                link = conf.l2types.num2layer.get(linktype, conf.raw_layer) if linktype else None
+                yield RawFrame(data, float(ts), info.wirelen, link or conf.raw_layer)
 
 
 FAST_EMPTY_SECONDS = 0.005  # una lectura vacía más rápida que esto no esperó al timeout

@@ -94,7 +94,9 @@ def flow_row(flow: Flow) -> dict[str, Any]:
 
 async def insert_flows(session: AsyncSession, flows: Sequence[Flow]) -> None:
     if flows:
-        await session.execute(insert(FlowRow), [flow_row(f) for f in flows])
+        # Insert de Core sobre la tabla, no del ORM: el ORM omite las columnas con None y agrupa
+        # las filas por forma, lo que partía 5.000 flujos en ~100 INSERT (7 veces más lento).
+        await session.execute(insert(cast(Table, FlowRow.__table__)), [flow_row(f) for f in flows])
 
 
 async def add_traffic_stats(

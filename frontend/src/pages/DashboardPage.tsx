@@ -68,7 +68,7 @@ export default function DashboardPage() {
               <TrafficChart points={data.series} step={data.range.step} />
             </Panel>
 
-            <div className="grid gap-5 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
               <Panel title="Dispositivos con más tráfico" actions={<Link to="/devices" className="text-xs text-soc-accent">Ver todos</Link>}>
                 <BarList items={data.top_devices} label={deviceLabel} />
               </Panel>

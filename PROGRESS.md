@@ -70,13 +70,18 @@ Suite actual: backend **197 pruebas** (ruff, `ruff format`, mypy strict sin erro
 ### Fase 10: Pruebas, optimización y documentación
 | Elemento | Estado | Evidencia |
 |---|---|---|
-| Suite completa en verde | validado | 197 + 20 pruebas, Windows y Linux |
+| Suite completa en verde | validado | 210 + 20 pruebas en Windows; 197 + 20 también en Linux (CI de GitHub en verde) |
 | Objetivo de recursos D-10 | validado (con límite) | 9,0 % CPU, 96,6 MB, 0 % pérdida a 2.000 pps durante 60 s; sin el driver Npcap (docs/PERFORMANCE.md) |
 | Revisión de rendimiento | validado | agente 61 % → 9 % (D-20); worker ~420 → >25.000 eventos/s (D-21); serialización ×2 |
 | Revisión de seguridad | validado | SECURITY.md; defensa contra DNS rebinding añadida; `pip-audit` y `npm audit` sin hallazgos |
 | README, LICENSE (MIT), SECURITY.md, CONTRIBUTING.md, docs/SETUP.md | validado | revisados contra el código |
-| CI en GitHub Actions | parcialmente validado | YAML válido y cada paso ejecutado en contenedores equivalentes; falta la primera ejecución en GitHub (P-09) |
-| Perfil Docker de API/worker | pendiente (aplazado) | D-26 |
+| CI en GitHub Actions | validado | primera ejecución en GitHub en verde (commit 401d086); el trabajo `docker` nuevo se valida en el próximo push |
+| Worker con PostgreSQL a 2.000 eventos/s | validado | 9.201 eventos/s (×4,6), bytes persistidos exactos (docs/PERFORMANCE.md) |
+| Importación de pcap con el parser ligero | validado | ×20,9 en el análisis; eventos idénticos en pcap, pcapng, ns y DLT_RAW |
+| Cambio de contraseña invalida sesiones | validado | `token_version` (D-22), migración 0005, pruebas de API y frontend |
+| La API sirve la web con CSP | validado | pruebas + Chromium real: 9 secciones sin violaciones de CSP (D-27) |
+| Perfil Docker de API/worker | validado | imagen construida y pila arrancada en un proyecto aislado: migraciones, API sana, worker, informes compartidos (D-27) |
+| Revisión visual automática | validado | 18 capturas (escritorio y móvil); diseño pendiente de tu revisión (P-08) |
 | Auditoría final | validado | ver "Depuración" |
 
 ### Depuración de la Fase 10 (hallazgos corregidos)
@@ -97,6 +102,12 @@ Suite actual: backend **197 pruebas** (ruff, `ruff format`, mypy strict sin erro
 - Prueba del WebSocket reforzada: exige el código 1008 (antes aceptaba cualquier desconexión).
 - Código muerto eliminado (`Flow.syn_only`, `llm_available`); ruta OAuth de Swagger corregida.
 - pip del venv actualizado (tenía avisos de seguridad; no es dependencia del proyecto).
+- **Inserción de flujos lenta:** el `insert` del ORM partía cada lote en ~100 sentencias según
+  las columnas nulas; ahora es una inserción de Core (×7).
+- **Dashboard en móvil más ancho que la pantalla** (461 px en 390): un grid sin columnas
+  explícitas se ensanchaba con el nombre largo de un dispositivo. Corregido en 4 grids.
+- **`HEAD` a la web devolvía 405**; ahora 200.
+- **CLAUDE.md:** el comando de rendimiento tenía un carácter de control (`\a` → BEL).
 
 ## Incidencias registradas
 - Logs con acentos corruptos al redirigir stderr en Windows (cp1252): se fuerza UTF-8.

@@ -6,9 +6,11 @@ import ipaddress
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import redis.asyncio as aioredis
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -37,6 +39,15 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
 }
+# La web solo carga recursos propios: un script inyectado no se ejecuta ni envía datos fuera.
+# Swagger UI (/api/docs) usa scripts en línea y de una CDN, así que queda fuera de la política.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+# Los ficheros de assets/ llevan un hash en el nombre: pueden cachearse para siempre.
+IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
 
 
 def _is_loopback(host: str) -> bool:
@@ -98,6 +109,8 @@ def create_app(
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
+        if not request.url.path.startswith("/api/docs"):
+            response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         return response
 
     # Una web maliciosa podría resolver su dominio a 127.0.0.1 (DNS rebinding) y hablar con la
@@ -116,7 +129,26 @@ def create_app(
     ):
         app.include_router(router, prefix="/api/v1")
     app.include_router(live.router)
+    if (settings.frontend_dir / "index.html").is_file():
+        _serve_frontend(app, settings.frontend_dir.resolve())
     return app
+
+
+def _serve_frontend(app: FastAPI, root: Path) -> None:
+    """Sirve la web compilada; cualquier ruta desconocida devuelve index.html (rutas de React)."""
+
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+    async def frontend(path: str) -> FileResponse:
+        if path == "api" or path.startswith(("api/", "ws/")):
+            raise HTTPException(status_code=404, detail="Not Found")
+        target = (root / path).resolve()
+        if path and target.is_relative_to(root) and target.is_file():
+            headers = {"Cache-Control": IMMUTABLE_CACHE} if path.startswith("assets/") else None
+            return FileResponse(target, headers=headers)
+        if path.startswith("assets/"):
+            # Un asset que no existe es un 404, no la página (no se sirve HTML como script).
+            raise HTTPException(status_code=404, detail="Not Found")
+        return FileResponse(root / "index.html")
 
 
 app = create_app()

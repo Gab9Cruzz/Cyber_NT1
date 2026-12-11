@@ -119,7 +119,7 @@ export default function TrafficPage() {
         >
           <AsyncView state={breakdown.state} onRetry={breakdown.reload}>
             {(data) => (
-              <div className="grid gap-2 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                 <BarList items={data.items} label={itemLabel(dimension)} />
                 {data.items.length > 0 ? (
                   <div className="overflow-x-auto">

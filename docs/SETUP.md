@@ -96,9 +96,23 @@ cd frontend
 npm install
 npm run dev        # http://127.0.0.1:5173 (reenvía /api y /ws a la API)
 ```
+**Sin Vite (uso diario):** `npm run build` una vez; la API sirve la web compilada en
+`http://127.0.0.1:8000` (con CSP estricta, D-27). Vuelve a compilar tras actualizar el código.
+
 Secciones: Dashboard, Monitor en vivo, Analítica de tráfico, Dispositivos, Detección, Alertas,
 Historial de conexiones, Informes y Configuración. La documentación interactiva de la API está en
 `http://127.0.0.1:8000/api/docs`.
+
+### API y worker en Docker (opcional, D-27)
+Si prefieres no ejecutarlos nativos, desde la raíz:
+```powershell
+wsl -d Ubuntu-22.04 -- docker compose --profile app up -d --build
+```
+Aplica las migraciones, arranca la API con la web en `http://127.0.0.1:8000` y el worker. Usan el
+mismo `.env`; la contraseña inicial del admin aparece en `docker compose logs api` si la base es
+nueva. El agente de captura sigue **nativo** (necesita ver el tráfico real). No ejecutes a la vez
+el worker nativo y el del contenedor. Para pararlos: `docker compose --profile app down` (sin
+`-v`: los volúmenes guardan configuración e informes).
 
 ## 6. Enriquecimiento opcional
 - **Indicadores de amenaza (IOC):** copia `config/iocs.example.json` a `config/iocs.json` y añade

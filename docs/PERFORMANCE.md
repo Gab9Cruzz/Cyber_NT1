@@ -71,5 +71,32 @@ puertos recalculaba toda su ventana en cada paquete (coste O(ventana) por paquet
 de prueba el worker no pasaba de ~420 eventos/s, y durante un escaneo real habría saturado la CPU
 justo cuando más falta hace. Ahora es incremental (D-21).
 
-**No medido:** el rendimiento sostenido del worker escribiendo en PostgreSQL a 2.000 eventos/s.
-Persiste por lotes (una transacción por vaciado), pero no se ha cronometrado con carga continua.
+### Worker con PostgreSQL (2026-12-11)
+`backend/benchmarks/worker_load.py` mide el `StreamWorker` real de punta a punta: lee del Redis real
+(un stream aparte), aplica flujos, estadísticas y reglas, y persiste en el **PostgreSQL real**, en
+una base temporal (`ns_bench`) que se crea y se borra. Encola 120.000 eventos (60 s de tráfico a
+2.000 pps) y cronometra hasta que el grupo de consumidores no tiene nada pendiente. Datos en bruto:
+[benchmarks/worker_postgres.json](benchmarks/worker_postgres.json).
+
+| Métrica | Resultado |
+|---|---|
+| Eventos procesados y persistidos | 120.000 en 13,0 s |
+| Capacidad | **9.201 eventos/s = 4,6 veces** la tasa objetivo |
+| CPU media / RSS máximo | 65,4 % de un núcleo / 181 MB |
+| Flujos persistidos | 30.572; bytes persistidos = bytes enviados ✅ |
+
+Dos arreglos salieron de esta medición:
+- **Inserción de flujos 7 veces más rápida.** El `insert` del ORM agrupa las filas según qué
+  columnas van a `NULL` y emitía ~100 sentencias por lote; ahora es una sola inserción de Core.
+- **`redis[hiredis]`**: el protocolo de Redis se interpreta en C en lugar de Python.
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe benchmarks\worker_load.py --rate 2000 --duration 60
+```
+
+### Importar un pcap
+`python -m app.worker --pcap` usa también el parser ligero (con la misma red de seguridad: lo
+poco común pasa por Scapy). Solo el análisis de paquetes: **58.458 paquetes/s frente a 2.802**
+con la disección completa de Scapy (×20,9), en un pcap de 51.090 paquetes. Las pruebas comprueban
+que los eventos son idénticos con pcap, pcapng, marcas en nanosegundos y enlace IP sin Ethernet.

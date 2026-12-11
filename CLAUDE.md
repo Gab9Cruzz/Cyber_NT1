@@ -44,7 +44,10 @@ Frontend: ejecutar desde `frontend/` (`npm install` la primera vez). Guía compl
 - Worker: `.\.venv\Scripts\python.exe -m app.worker` · importar un pcap: `... -m app.worker --pcap archivo.pcap --local-ip IP`
 - Agente de captura (administrador + Npcap): `.\.venv\Scripts\python.exe -m app.capture --list-interfaces` ;
   `... -m app.capture --interface "Wi-Fi"` · sin Npcap: `... -m app.capture --pcap archivo.pcap`
-- Rendimiento (D-10): `.\.venv\Scripts\python.exe benchmarksgent_load.py --rate 2000 --duration 60`
+- Rendimiento (D-10): `.\.venv\Scripts\python.exe benchmarks\agent_load.py --rate 2000 --duration 60` ;
+  worker con PostgreSQL: `... benchmarks\worker_load.py --rate 2000 --duration 60`
 - Frontend, build: `npm run build` · pruebas: `npm test` · desarrollo: `npm run dev` (proxy /api y /ws → 127.0.0.1:8000)
 - Frontend, linter y tipos: `npm run lint` (oxlint, D-15) ; `npm run typecheck` (tsc -b)
-- CI: `.github/workflows/ci.yml` ejecuta todo lo anterior en Ubuntu (D-26).
+- Web servida por la API (D-27): `npm run build` y la API la sirve en http://127.0.0.1:8000
+- Opcional, API y worker en Docker (D-27): `wsl -d Ubuntu-22.04 -- docker compose --profile app up -d --build`
+- CI: `.github/workflows/ci.yml` ejecuta todo lo anterior en Ubuntu (D-26) y construye la imagen.
