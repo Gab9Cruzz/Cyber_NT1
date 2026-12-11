@@ -5,7 +5,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"] # cualquier rama: el resultado se ve antes de abrir el PR
   pull_request:
 
 permissions:
