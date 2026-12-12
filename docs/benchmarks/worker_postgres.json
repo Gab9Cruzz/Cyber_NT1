@@ -1,0 +1,14 @@
+{
+  "events": 120000,
+  "traffic_rate_pps": 2000.0,
+  "seconds": 13.04,
+  "events_per_second": 9201,
+  "keeps_up": true,
+  "headroom": 4.6,
+  "cpu_mean_percent": 65.4,
+  "rss_max_mb": 181.4,
+  "persisted_bytes_match": true,
+  "flows_persisted": 30572,
+  "flush_interval_s": 2.0,
+  "measured_at": "2026-12-11T11:18:06-0500"
+}

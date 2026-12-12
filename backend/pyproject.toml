@@ -11,12 +11,30 @@ dependencies = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",
   "pydantic-settings>=2.4",
+  "scapy>=2.6",              # captura y disección de cabeceras (D-01)
+  "redis[hiredis]>=5.0",     # bus de eventos (D-06); hiredis: parser del protocolo en C
+  "sqlalchemy[asyncio]>=2.0",
+  "asyncpg>=0.29",           # driver de PostgreSQL (D-07)
+  "aiosqlite>=0.20",         # SQLite para pruebas y modo sin Docker (D-16)
+  "alembic>=1.13",
+  "argon2-cffi>=23.1",       # hash de contraseñas (D-08)
+  "pyjwt>=2.9",              # tokens de sesión (D-08)
+  "fpdf2>=2.8",              # exportación e informes en PDF (Fases 8-9)
+  "tzdata>=2024.1",          # zonas horarias IANA en Windows (zoneinfo)
 ]
 
 [project.optional-dependencies]
+# Proveedor LLM opcional (D-09): solo se usa con NS_LLM_ENABLED=true.
+llm = ["anthropic>=2.20", "google-genai>=3.9"]
 dev = [
   "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "fakeredis>=2.26",
+  "anthropic>=2.20",
+  "google-genai>=3.9",  # pruebas del proveedor LLM opcional (simulado, sin red)
   "httpx2",
+  "psutil>=6.0",        # medición de recursos del agente (D-10, benchmarks/)
+  "types-psutil",
   "ruff>=0.6",
   "mypy>=1.11",
 ]
@@ -35,7 +53,8 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "N", "B", "UP", "S", "SIM", "RUF", "ASYNC"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]  # assert es la forma normal de comprobar en pytest
+"tests/**" = ["S101", "S105", "S106", "S311"]  # assert en pytest; random con semilla para datos de prueba
+"app/database/migrations/versions/**" = ["E501", "I001"]  # generadas por Alembic
 
 [tool.mypy]
 python_version = "3.12"
@@ -45,3 +64,8 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+  "integration: requiere la infraestructura real (PostgreSQL/Redis de docker-compose)",
+]

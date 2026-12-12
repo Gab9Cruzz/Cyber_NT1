@@ -1,0 +1,25 @@
+{
+  "local_ips": [
+    "192.168.1.10",
+    "fe80::10"
+  ],
+  "total_packets": 100,
+  "total_bytes": 11800,
+  "packets_by_protocol": {
+    "TCP": 100
+  },
+  "bytes_by_protocol": {
+    "TCP": 11800
+  },
+  "packets_by_direction": {
+    "inbound": 40,
+    "outbound": 60
+  },
+  "bytes_by_direction": {
+    "inbound": 6160,
+    "outbound": 5640
+  },
+  "beacon_destination": "203.0.113.99",
+  "beacon_port": 8443,
+  "beacons": 20
+}

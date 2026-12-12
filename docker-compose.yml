@@ -2,6 +2,8 @@
 # Solo PostgreSQL y Redis: el agente de captura corre nativo en el host (no vería el tráfico
 # real desde un contenedor). Todos los puertos se publican únicamente en 127.0.0.1.
 # Uso: copiar .env.example a .env, cambiar las contraseñas y ejecutar `docker compose up -d`.
+# Opcional (D-27): `docker compose --profile app up -d --build` añade la API (con la web) y el
+# worker en contenedores; el agente sigue nativo y publica en Redis por 127.0.0.1.
 
 name: netsentinel
 
@@ -47,6 +49,67 @@ services:
       retries: 10
       start_period: 5s
 
+  # --- Perfil opcional "app": API + worker (D-27) ---
+  migrate:
+    profiles: ["app"]
+    build: .
+    image: netsentinel-app
+    env_file: .env
+    environment: &app_env
+      NS_POSTGRES_HOST: postgres
+      NS_POSTGRES_PORT: "5432"
+      NS_REDIS_HOST: redis
+      NS_REDIS_PORT: "6379"
+    command: ["python", "-m", "app.database", "migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    profiles: ["app"]
+    image: netsentinel-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      <<: *app_env
+      # Dentro del contenedor escucha en todas sus interfaces; fuera solo se publica en loopback.
+      NS_API_HOST: 0.0.0.0
+      NS_API_PORT: "8000"
+    ports:
+      - "127.0.0.1:${NS_API_PORT:-8000}:8000"
+    volumes:
+      - app_config:/app/config
+      - app_reports:/app/reports
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    profiles: ["app"]
+    image: netsentinel-app
+    restart: unless-stopped
+    env_file: .env
+    environment: *app_env
+    command: ["python", "-m", "app.worker"]
+    volumes:
+      - app_config:/app/config
+      - app_reports:/app/reports  # el worker genera los informes programados; la API los sirve
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   redis_data:
+  app_config:
+  app_reports:

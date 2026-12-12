@@ -1,0 +1,44 @@
+{
+  "machine": {
+    "python": "3.12.5",
+    "os": "Windows-10-10.0.19045-SP0",
+    "cpu": "Intel64 Family 6 Model 69 Stepping 1, GenuineIntel",
+    "logical_cpus": 4
+  },
+  "target_d10": {
+    "cpu_percent": 15.0,
+    "rss_mb": 150.0,
+    "loss_percent": 1.0
+  },
+  "agent": {
+    "mode": "scapy",
+    "rate_target_pps": 2000.0,
+    "duration_s": 60.0,
+    "fixture_frames": 393,
+    "sent": 120000,
+    "rate_achieved_pps": 1999.1,
+    "published": 120000,
+    "dropped_queue": 0,
+    "malformed": 0,
+    "lost": 0,
+    "loss_percent": 0.0,
+    "drain_lag_s": 0.53,
+    "cpu_mean_percent": 61.1,
+    "cpu_p95_percent": 86.3,
+    "cpu_max_percent": 92.6,
+    "rss_max_mb": 115.0,
+    "queue_depth_max": 1459,
+    "cpu_samples": 59
+  },
+  "worker_cpu_only": {
+    "events": 120000,
+    "seconds": 3.07,
+    "events_per_second": 39055
+  },
+  "meets_d10": {
+    "cpu": false,
+    "rss": true,
+    "loss": true
+  },
+  "measured_at": "2026-12-11T10:13:38-0500"
+}

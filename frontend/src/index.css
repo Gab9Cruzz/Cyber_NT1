@@ -1,16 +1,26 @@
 @import "tailwindcss";
 
-/* Paleta base del tema oscuro estilo SOC (se amplía en la Fase 7). */
+/* Tema oscuro estilo SOC. Colores de estado y de series validados contra el
+   fondo de los paneles (#121826) con el validador de paleta (CVD y contraste). */
 @theme {
   --color-soc-bg: #0b0f17;
   --color-soc-panel: #121826;
   --color-soc-border: #1f2937;
   --color-soc-text: #d1d5db;
-  --color-soc-muted: #6b7280;
-  --color-soc-ok: #22c55e;
-  --color-soc-warn: #f59e0b;
-  --color-soc-alert: #ef4444;
+  --color-soc-muted: #8b93a1;
   --color-soc-accent: #38bdf8;
+
+  /* Estado (reservados: nunca se usan como color de serie). */
+  --color-soc-ok: #0aac23;
+  --color-soc-warn: #fbb315;
+  --color-soc-serious: #f18a59;
+  --color-soc-alert: #dc3c3d;
+
+  /* Series de gráficos: subida (saliente) y bajada (entrante). */
+  --color-chart-up: #338ced;
+  --color-chart-down: #e76624;
+  --color-chart-grid: #263041;
+  --color-chart-axis: #9c9c9c;
 }
 
 html {
