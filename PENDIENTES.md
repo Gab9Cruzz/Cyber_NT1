@@ -28,18 +28,6 @@ Leyenda: `[ ]` pendiente · `[x]` hecho y verificado · **Bloquea:** qué tarea 
   Todo lo demás funciona sin Npcap (pcaps).
 - Añadido: 2026-12-08
 
-### P-04 (opcional): Instalar Wireshark (incluye tshark)
-- [ ] Instalar desde https://www.wireshark.org (si pregunta por Npcap, mantener el ya instalado).
-- **Ya no bloquea:** la comparación con tshark se ejecuta en el CI (Linux) y se validó con
-  tshark 4.4.19 en un contenedor. Instalarlo en Windows solo sirve para ejecutar esa prueba en local.
-- Añadido: 2026-12-08
-
-### P-05 (opcional): Corregir `.wslconfig`
-- [ ] En `C:\Users\gabri\.wslconfig`, la clave `network.generateResolvConf` (línea 5) no es
-  válida en ese archivo; pertenece a `/etc/wsl.conf` dentro de Ubuntu. Elimínala o muévela.
-- **Bloquea:** nada (solo genera un aviso).
-- Añadido: 2026-12-08
-
 ### P-06: Revisar la decisión D-15 (oxlint en lugar de ESLint)
 - [ ] La plantilla actual de Vite usa TypeScript 7, incompatible con `typescript-eslint`.
   Se ha usado oxlint. Confirma si te vale o si prefieres ESLint bajando a TypeScript 5.x (ver `DECISIONS.md`).
@@ -71,6 +59,20 @@ Leyenda: `[ ]` pendiente · `[x]` hecho y verificado · **Bloquea:** qué tarea 
 ---
 
 ## Hechos
+
+### P-04 (opcional): Instalar Wireshark (incluye tshark)
+- [x] Instalar desde https://www.wireshark.org (si pregunta por Npcap, mantener el ya instalado).
+- **Ya no bloquea:** la comparación con tshark se ejecuta en el CI (Linux) y se validó con
+  tshark 4.4.19 en un contenedor. Instalarlo en Windows solo sirve para ejecutar esa prueba en local.
+- Añadido: 2026-12-08
+- Hecho: 2026-12-11 (Wireshark 4.6.10 con winget; las 5 pruebas del oráculo tshark pasan en Windows).
+
+### P-05 (opcional): Corregir `.wslconfig`
+- [x] En `C:\Users\gabri\.wslconfig`, la clave `network.generateResolvConf` (línea 5) no es
+  válida en ese archivo; pertenece a `/etc/wsl.conf` dentro de Ubuntu. Elimínala o muévela.
+- **Bloquea:** nada (solo genera un aviso).
+- Añadido: 2026-12-08
+- Hecho: 2026-12-11 (se quitó la sección `[network]`; copia en `.wslconfig.bak`; WSL arranca sin aviso).
 
 ### P-02: Instalar Docker Engine en WSL Ubuntu 22.04
 - [x] Instalado por el usuario y verificado: `.\scripts\infra.ps1 up` deja PostgreSQL y Redis
